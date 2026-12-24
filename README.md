@@ -44,6 +44,9 @@ If something is wrong with the file, the app keeps showing the last version that
 | `image` | An upright picture without text. Also used on the title's own page. |
 | `clip` | An upright video. It plays without sound and repeats. |
 | `text` | Replaces the description. |
+| `moment` | Where the app's own clip starts, such as `0:42:10`. `none` leaves the title without one. |
+
+Titles without a `clip` get a square one that the phone makes from the movie or its trailer. `moment` counts in the movie, or in a show's first episode.
 
 Put a comma between titles, but none after the last one.
 
