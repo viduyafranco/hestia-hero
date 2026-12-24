@@ -40,7 +40,7 @@ If something is wrong with the file, the app keeps showing the last version that
 | `shuffle` | `true` picks different ones from the list every day. |
 | `titles` | Extras for single titles. Without a `list`, these are what the banner shows. |
 | `link` | The title's page on themoviedb.org or imdb.com. The only part a title must have. |
-| `pin` | `true` always shows it, before the list. |
+| `pin` | `true` always shows it, before the list. Without this, movies that only have a stand-in file, such as Aggregarr's, are left out. |
 | `image` | An upright picture without text. Also used on the title's own page. |
 | `clip` | An upright video. It plays without sound and repeats. |
 | `text` | Replaces the description. |
