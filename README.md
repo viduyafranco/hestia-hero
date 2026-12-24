@@ -1,1 +1,57 @@
 # hestia-hero
+
+Decides what the banner on Hestia's Home screen shows. Titles only show up for people who have them in their own library.
+
+This repository is public: anyone can see what's in it. Only add pictures and clips you're fine with sharing.
+
+## Changing it
+
+Open [`hero.json`](hero.json) on GitHub, tap the pencil, change it and commit. Then pull down Home in the app. GitHub can take about five minutes to hand out a change.
+
+If something is wrong with the file, the app keeps showing the last version that worked, and **Settings → Home Banner** says what's wrong.
+
+## What it can say
+
+```json
+{
+  "list": "https://mdblist.com/lists/linaspurinis/top-watched-movies-of-the-week",
+  "count": 6,
+  "shuffle": false,
+  "titles": [
+    {
+      "link": "https://www.themoviedb.org/movie/603-the-matrix",
+      "pin": true,
+      "image": "images/matrix.jpg",
+      "clip": "clips/matrix.mp4",
+      "text": "Free your mind."
+    },
+    {
+      "link": "https://www.themoviedb.org/tv/1396-breaking-bad",
+      "text": "Say my name."
+    }
+  ]
+}
+```
+
+| Name | Meaning |
+| --- | --- |
+| `list` | A list on mdblist.com. Titles that aren't in the library are left out. |
+| `count` | How many titles to show, up to 10. |
+| `shuffle` | `true` picks different ones from the list every day. |
+| `titles` | Extras for single titles. Without a `list`, these are what the banner shows. |
+| `link` | The title's page on themoviedb.org or imdb.com. The only part a title must have. |
+| `pin` | `true` always shows it, before the list. |
+| `image` | An upright picture without text. Also used on the title's own page. |
+| `clip` | An upright video. It plays without sound and repeats. |
+| `text` | Replaces the description. |
+
+Put a comma between titles, but none after the last one.
+
+## Pictures and clips
+
+Open the `images` or `clips` folder on GitHub and choose **Add file → Upload files**.
+
+- Pictures: JPEG, about 1290 × 2400.
+- Clips: MP4 with H.264 or HEVC, about 1080 × 2010, 8 to 30 seconds, under 10 MB. Phones download them, also away from home.
+- Keep the important part in the upper two thirds. The logo, text and buttons cover the rest.
+- When replacing one, give it a new file name, because phones keep the old one.
