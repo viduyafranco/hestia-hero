@@ -58,3 +58,13 @@ Open the `images` or `clips` folder on GitHub and choose **Add file → Upload f
 - Clips: MP4 with H.264 or HEVC, about 1080 × 2010, 8 to 30 seconds, under 10 MB. Phones download them, also away from home.
 - Keep the important part in the upper two thirds. The logo, text and buttons cover the rest.
 - When replacing one, give it a new file name, because phones keep the old one.
+
+## Logos for seasons
+
+[`season-logos.json`](season-logos.json) says which logo belongs to which season of a show, for everyone who uses Hestia with a TMDB key. The show is its path at TMDB, a season is a number or a range, and the logo is the name of a picture at TMDB:
+
+```json
+{ "tv/12345": { "1-16": "/aBcDeF.png", "17+": "/gHiJkL.png" } }
+```
+
+What someone picks in the app comes first on their own phone. **Copy Report** in the app has a line for each pick, starting with `Season logo:`.
