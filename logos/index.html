@@ -235,7 +235,7 @@ async function save() {
     if (answer.status === 409) throw new Error("The list changed just now. Save again.");
     if (answer.status === 403 || answer.status === 404) throw new Error("The token may not write. It needs Contents: Read and write for hestia-hero.");
     if (!answer.ok) throw new Error(`GitHub answered with error ${answer.status}.`);
-    saved = next; list = { ...next }; refresh(); say("Saved. Hestia gets it within about a day.");
+    saved = next; list = { ...next }; refresh(); say("Saved. Hestia gets it within about 15 minutes, or right away with Refresh.");
   } catch (problem) { refresh(); say(explain(problem), true); }
 }
 
