@@ -71,6 +71,25 @@ What someone picks in the app comes first on their own phone. **Copy Report** in
 
 [`season-posters.json`](season-posters.json) does the same for posters. Those that have the show's name on them end with `#titled`, like `/name.jpg#titled`, so that no logo is shown together with them.
 
-Both files also have movies, like `movie/603`. `"title"` instead of a season is for the whole movie or show. Posters for those need to be ones without text, since the logo goes on top.
+Both files also have movies, like `movie/603`. `"title"` instead of a season is for the whole movie or show. Posters for those come in three kinds:
 
-There's a page for setting them: [`logos/index.html`](logos/index.html). Only those who may write to this repository can save. It needs a key for TMDB, and works from a computer as a file, or in any browser once GitHub Pages is on for this repository.
+- `/name.jpg`: one without text. The logo goes on top.
+- `/name.jpg#titled`: one with the name on it. Only the title's own page shows it, without a logo.
+- `/name.jpg#wide=35`: a wide picture without text. The number says which part of it fills the upright screen, from 0 at the left to 100 at the right.
+
+The last two need Hestia 0.32.
+
+## Keeping titles off Home
+
+[`hidden.json`](hidden.json) is for everyone, like the others:
+
+```json
+{ "tv/12345": { "title": "hidden" }, "movie/678": { "title": "shown" } }
+```
+
+A hidden title doesn't turn up in the banner, ideas, moods and lists, even if `hero.json` names it. It stays in libraries and in search. Hestia keeps explicit titles out by itself, and `shown` is for those where it's wrong. Anyone can read this file.
+
+## The page for all of this
+
+
+There's a page for setting them, so nobody has to write these files by hand: [`logos/index.html`](logos/index.html). Only those who may write to this repository can save. It needs a key for TMDB, and works from a computer as a file, or in any browser once GitHub Pages is on for this repository.

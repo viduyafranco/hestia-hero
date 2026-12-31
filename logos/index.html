@@ -16,7 +16,7 @@
 body { margin: 0; background: var(--back); color: #fff; font: 16px/1.45 system-ui, sans-serif; padding: max(20px, env(safe-area-inset-top)) 16px 120px; }
 main { max-width: 960px; margin: 0 auto; display: grid; gap: 24px; }
 main > *, section > * { min-width: 0; }
-h1 { font-size: 26px; margin: 0; } h2 { font-size: 18px; margin: 0; }
+h1 { font-size: 26px; margin: 0; } h2 { font-size: 18px; margin: 0; } h3 { font-size: 15px; margin: 0; }
 p { margin: 0; color: var(--quiet); font-size: 14px; }
 section { display: grid; gap: 12px; }
 header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
@@ -25,7 +25,7 @@ button { cursor: pointer; border: 1px solid var(--line); background: var(--panel
 button.main { background: #fff; color: #000; border-color: #fff; font-weight: 600; }
 button:disabled { opacity: .4; cursor: default; }
 :focus-visible { outline: 2px solid var(--flame); outline-offset: 2px; }
-input:not([type=checkbox]) { width: 100%; min-height: 46px; padding: 8px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
+input:not([type=checkbox], [type=range]) { width: 100%; min-height: 46px; padding: 8px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
 label { display: grid; gap: 6px; font-size: 14px; }
 .check { display: flex; align-items: center; gap: 10px; min-height: 44px; } .check input { width: 20px; height: 20px; accent-color: var(--flame); }
 .line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -47,6 +47,10 @@ label { display: grid; gap: 6px; font-size: 14px; }
 .posters .stage { height: auto; aspect-ratio: 2 / 3; padding: 0; } .posters .stage img { width: 100%; height: 100%; max-height: none; object-fit: cover; }
 .posters .logo small { position: absolute; left: 8px; bottom: 8px; background: #000b; border-radius: 8px; padding: 2px 8px; font-size: 12px; } .logo { position: relative; }
 .logos h3 { grid-column: 1 / -1; margin: 6px 0 0; font-size: 15px; color: var(--quiet); font-weight: 500; }
+.wides { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; } .posters .wides .stage { aspect-ratio: 16 / 9; }
+.preview { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; } .preview > label { flex: 1 1 200px; } input[type=range] { width: 100%; height: 44px; accent-color: var(--flame); }
+.phone { width: 200px; aspect-ratio: 2 / 3; border-radius: 18px; overflow: hidden; position: relative; background: #333; flex: none; } .phone > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.phone.under::after { content: ""; position: absolute; inset: 50% 0 0; background: linear-gradient(transparent, var(--back)); } .phone span { position: absolute; inset: auto 16px 18px; display: grid; place-items: center; z-index: 1; } .phone span img { max-width: 100%; max-height: 60px; object-fit: contain; }
 .changed { color: var(--flame) !important; }
 footer { position: fixed; inset: auto 0 0; background: #121215f2; border-top: 1px solid var(--line); padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
 footer div { max-width: 960px; margin: 0 auto; display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
@@ -77,11 +81,15 @@ summary { cursor: pointer; min-height: 24px; } a { color: #fff; }
   </section>
   <section id="editor" hidden>
     <h2 id="name"></h2>
+    <h3 id="homeTitle">On Home</h3>
+    <div class="tabs" id="onHome"><button data-value="">Hestia Decides</button><button data-value="hidden">Never</button><button data-value="shown">Always OK</button></div>
+    <p id="homeHint"></p>
     <div class="tabs" id="tabs"><button data-kind="logos">Logos</button><button data-kind="posters">Posters</button></div>
     <p id="how"></p>
     <div class="line" id="tools"><button id="all">Select All Seasons</button><button id="none">Select None</button><button id="add">Add a Season Number</button></div>
     <div class="seasons" id="seasons"></div>
     <label class="check" id="laterLine"><input type="checkbox" id="later"> <span>Later seasons get the last one's, too</span></label>
+    <div class="preview" id="preview" hidden><div class="phone" id="phone"></div><label id="focusLine">Which part to show <input type="range" id="focus" min="0" max="100"></label></div>
     <h2 id="kindTitle"></h2>
     <p id="hint"></p>
     <div class="logos" id="logos"></div>
@@ -91,11 +99,12 @@ summary { cursor: pointer; min-height: 24px; } a { color: #fff; }
 <script>
 "use strict";
 const REPO = "viduyafranco/hestia-hero", $ = (id) => document.getElementById(id);
-const KINDS = ["logos", "posters"], file = (kind) => `season-${kind}.json`, api = (kind) => `https://api.github.com/repos/${REPO}/contents/${file(kind)}`;
+const KINDS = ["logos", "posters", "hidden"], WORDS = { logos: "Logos", posters: "Posters", hidden: "Home" };
+const file = (kind) => kind === "hidden" ? "hidden.json" : `season-${kind}.json`, api = (kind) => `https://api.github.com/repos/${REPO}/contents/${file(kind)}`;
 const LOGO = /^\/[A-Za-z0-9]+\.(png|jpg)$/;
 /** What's on GitHub, and what it's going to be. By kind, then by the title, then by the season or range of seasons. */
 const WHOLE = "title"; // Instead of a season, for the whole movie or show.
-const saved = { logos: {}, posters: {} }, list = { logos: {}, posters: {} };
+const saved = { logos: {}, posters: {}, hidden: {} }, list = { logos: {}, posters: {}, hidden: {} };
 let isLoaded = false, kind = "logos";
 /** The show that's open: its path, its seasons, what each has, and those that are selected. */
 let show = null;
@@ -104,8 +113,13 @@ const names = {};
 const say = (text, isBad = false) => { $("state").textContent = text; $("state").className = isBad ? "bad" : ""; };
 const store = { get: (k) => { try { return localStorage.getItem("logos." + k) || ""; } catch { return ""; } }, set: (k, v) => { try { v ? localStorage.setItem("logos." + k, v) : localStorage.removeItem("logos." + k); } catch { say("This browser doesn't keep anything.", true); } } };
 const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children.filter((c) => c != null)); return e; };
-/** Posters with a title end with "#titled". */
-const picture = (path, width, alt = "") => el("img", { src: `https://image.tmdb.org/t/p/w${width}${path.split("#")[0]}`, alt, loading: "lazy" });
+/** Posters with a title end with "#titled". Wide pictures end with "#wide=35": which part of it to show, from 0 at the left to 100. */
+const focusOf = (path) => { const m = /#wide=(\d+)$/.exec(path || ""); return m && +m[1]; };
+const picture = (path, width, alt = "") => {
+  const e = el("img", { src: `https://image.tmdb.org/t/p/w${width}${path.split("#")[0]}`, alt, loading: "lazy" }), focus = focusOf(path);
+  if (focus != null) e.style.objectPosition = `${focus}% 50%`;
+  return e;
+};
 const same = (a, b) => JSON.stringify(sorted(a || {})) === JSON.stringify(sorted(b || {}));
 const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })));
 const changed = (kind) => [...new Set([...Object.keys(saved[kind]), ...Object.keys(list[kind])])].filter((k) => !same(saved[kind][k], list[kind][k]));
@@ -170,7 +184,7 @@ function refresh() {
   $("home").hidden = !show; $("finder").hidden = !!show; $("editor").hidden = !show;
   if (show) return drawShow();
   const paths = [...new Set(KINDS.flatMap((k) => [...Object.keys(saved[k]), ...Object.keys(list[k])]))];
-  const words = (path) => KINDS.map((k) => [k, Object.keys(sorted(list[k][path] || {})).sort((a, b) => (b === WHOLE) - (a === WHOLE))]).filter(([, keys]) => keys.length).map(([k, keys]) => `${k === "logos" ? "Logos" : "Posters"} for ${keys.map((key) => key === WHOLE ? path.startsWith("movie/") ? "the movie" : "the show" : key).join(", ")}`).join(" · ");
+  const words = (path) => KINDS.map((k) => [k, Object.keys(sorted(list[k][path] || {})).sort((a, b) => (b === WHOLE) - (a === WHOLE))]).filter(([, keys]) => keys.length).map(([k, keys]) => k === "hidden" ? list[k][path][WHOLE] === "hidden" ? "Never on Home" : "Always OK on Home" : `${WORDS[k]} for ${keys.map((key) => key === WHOLE ? path.startsWith("movie/") ? "the movie" : "the show" : key).join(", ")}`).join(" · ");
   $("listTitle").hidden = !isLoaded;
   $("list").replaceChildren(...paths.length ? paths.map((path) => entry(path, names[path]?.name || path, words(path) || "Will be removed", names[path]?.poster)) : [el("p", { textContent: isLoaded ? "Nothing yet." : "" })]);
 }
@@ -214,6 +228,8 @@ async function open(path) {
       path, isMovie, seasons, selected: new Set(isMovie ? [WHOLE] : []), languages: `${languages},xx`, ofSeason: {}, later: {}, picks: {},
       logos: best((images.logos || []).filter((l) => LOGO.test(l.file_path))).map((l) => l.file_path),
       posters: posters(images.posters),
+      // Those without text. The others would lose half of it.
+      wides: best((images.backdrops || []).filter((p) => LOGO.test(p.file_path) && !isTitled(p))).map((p) => p.file_path),
     };
     for (const k of KINDS) {
       const known = list[k][path] || {};
@@ -233,11 +249,11 @@ function drawShow() {
   $("name").textContent = names[show.path].name;
   $("later").checked = show.later[kind];
   $("kindTitle").textContent = isPoster ? "Posters" : "Logos";
-  const isWhole = show.selected.has(WHOLE), hides = isPoster && isWhole;
+  const isWhole = show.selected.has(WHOLE), takesWide = isPoster && isWhole && show.selected.size === 1;
+  drawHome(); drawPreview();
   $("how").textContent = show.isMovie ? "Tap a picture below. Hestia shows it on the movie's page and in the banner." : "Tap the whole show or one or more seasons, then a picture below. The numbers have to be those that your server uses.";
   $("tools").hidden = $("laterLine").hidden = show.isMovie;
-  const count = show.posters.filter((p) => !p.endsWith("#titled")).length;
-  $("hint").replaceChildren(!show.selected.size ? "Select something first." : hides ? count ? "Only those without text, since Hestia puts the logo on top. " : "TMDB has none without text for this one. Upload it there with No Language, then open this again. " : isPoster ? "Those marked Title have the name on them, so Hestia shows no logo there. " : show.logos.length ? "" : "TMDB has no logos for this one. ",
+  $("hint").replaceChildren(!show.selected.size ? "Select something first." : takesWide ? "Posters marked Title have the name on them: the title's page shows them without a logo, and the banner keeps Hestia's own picture. Below them are wide pictures, of which you choose the part to show. Both need Hestia 0.32. " : isPoster ? "Those marked Title have the name on them, so Hestia shows no logo there. " : show.logos.length ? "" : "TMDB has no logos for this one. ",
     el("a", { href: `https://www.themoviedb.org/${show.path}/images/${kind}`, target: "_blank", rel: "noopener", textContent: "Add one at TMDB" }));
   for (const tab of $("tabs").children) tab.setAttribute("aria-pressed", tab.dataset.kind === kind);
   $("seasons").classList.toggle("posters", isPoster); $("logos").classList.toggle("posters", isPoster);
@@ -255,20 +271,38 @@ function drawShow() {
   if (isPoster) {
     const seen = new Set();
     for (const [title, all] of [...[...show.selected].filter((n) => n !== WHOLE).sort((a, b) => a - b).map((n) => [label(n), show.ofSeason[n] || []]), [label(WHOLE), show.posters]]) {
-      const fresh = all.filter((p) => !seen.has(p) && !(hides && p.endsWith("#titled"))).slice(0, 120); fresh.forEach((p) => seen.add(p));
+      const fresh = all.filter((p) => !seen.has(p)).slice(0, 120); fresh.forEach((p) => seen.add(p));
       if (fresh.length) groups.push(el("h3", { textContent: title }), ...fresh.map((p, i) => tile(picture(p, 342), `${title}, poster ${i + 1}`, p)));
     }
+    if (takesWide && show.wides.length) groups.push(el("h3", { textContent: "Wide Pictures" }), el("div", { className: "wides" }, ...show.wides.slice(0, 60).map((p, i) => tile(picture(p, 300), `Wide picture ${i + 1}`, `${p}#wide=50`))));
   } else groups.push(...show.logos.map((l, i) => tile(picture(l, 300), `Logo ${i + 1}`, l)));
   $("logos").replaceChildren(tile(none, none, null), ...groups);
   scrollTo(0, y);
 }
+function drawHome() {
+  const now = show.picks.hidden[WHOLE] || "";
+  for (const b of $("onHome").children) b.setAttribute("aria-pressed", b.dataset.value === now);
+  $("homeHint").textContent = { "": "Hestia keeps explicit titles out by itself.", hidden: "Not in the banner, ideas, moods and lists, for everyone. It stays in the library and in search. Anyone can read this list on GitHub.", shown: "May turn up on Home, even if it looks explicit to Hestia." }[now];
+}
+/** How the poster of the whole title looks on a phone, more or less. */
+function drawPreview() {
+  const pick = kind === "posters" && show.selected.has(WHOLE) ? show.picks.posters[WHOLE] : null, focus = focusOf(pick);
+  $("preview").hidden = !pick; $("focusLine").hidden = focus == null;
+  if (!pick) return;
+  const logo = pick.endsWith("#titled") ? null : show.picks.logos[WHOLE] || show.logos[0];
+  $("phone").className = logo ? "phone under" : "phone"; $("focus").value = focus ?? 50;
+  $("phone").replaceChildren(picture(pick, focus == null ? 500 : 1280, "Preview"), ...logo ? [el("span", {}, picture(logo, 300))] : []);
+}
 function choose(pick) {
   for (const n of show.selected) if (pick) show.picks[kind][n] = pick; else delete show.picks[kind][n];
-  if (!show.isMovie) show.selected.clear();
+  // Its preview is worth a look, and wide ones need the slider.
+  const keeps = kind === "posters" && show.selected.size === 1 && show.selected.has(WHOLE);
+  if (!show.isMovie && !keeps) show.selected.clear();
   update();
+  if (pick && keeps) $("preview").scrollIntoView({ block: "center" });
 }
-function update() {
-  const { path, seasons } = show, picks = show.picks[kind], all = compress(seasons.keys(), picks, show.later[kind]);
+function update(of = kind) {
+  const kind = of, { path, seasons } = show, picks = show.picks[kind], all = compress(seasons.keys(), picks, show.later[kind]);
   // The same thing written in another way isn't a change.
   const old = saved[kind][path], isOpen = Object.keys(old || {}).some((k) => k.endsWith("+"));
   const isSame = isOpen === show.later[kind] && [...seasons.keys()].every((n) => logoOf(old || {}, n) === picks[n]);
@@ -281,9 +315,9 @@ async function save() {
   if (!store.get("github")) {
     const first = kinds.includes(kind) ? kind : kinds[0];
     try { await navigator.clipboard.writeText(text(list[first])); } catch { return say("This browser doesn't allow copying.", true); }
-    say(`Copied the ${first}. `);
+    say(`Copied the list for ${WORDS[first]}. `);
     // A link of its own, since browsers block pages that open by themselves.
-    return $("state").append(el("a", { href: `https://github.com/${REPO}/edit/main/${file(first)}`, target: "_blank", rel: "noopener", textContent: "Open the list on GitHub" }), ", replace everything there, and commit.", kinds.length > 1 ? " Then the same for the other tab, Logos or Posters." : "");
+    return $("state").append(el("a", { href: `https://github.com/${REPO}/edit/main/${file(first)}`, target: "_blank", rel: "noopener", textContent: "Open the list on GitHub" }), ", replace everything there, and commit.", kinds.length > 1 ? " Then save again for the rest." : "");
   }
   $("save").disabled = true; say("Saving …");
   try {
@@ -292,7 +326,7 @@ async function save() {
       const paths = changed(k), now = await fromGitHub(k), next = { ...now.all };
       for (const path of paths) if (list[k][path]) next[path] = list[k][path]; else delete next[path];
       const title = paths.map((p) => names[p]?.name || p).join(", ");
-      const answer = await fetch(api(k), { method: "PUT", headers: now.headers, body: JSON.stringify({ message: `${k === "logos" ? "Logos" : "Posters"}: ${title}`, content: encode(text(next)), sha: now.sha }) });
+      const answer = await fetch(api(k), { method: "PUT", headers: now.headers, body: JSON.stringify({ message: `${WORDS[k]}: ${title}`, content: encode(text(next)), sha: now.sha }) });
       if (answer.status === 409) throw new Error("The list changed just now. Save again.");
       if (answer.status === 403 || answer.status === 404) throw new Error("The token may not write. It needs Contents: Read and write for hestia-hero.");
       if (!answer.ok) throw new Error(`GitHub answered with error ${answer.status}.`);
@@ -316,13 +350,16 @@ $("search").oninput = () => { clearTimeout(typing); typing = setTimeout(async ()
   const query = $("search").value.trim(), turn = ++searching;
   if (!query) return $("found").replaceChildren();
   try {
-    const { results } = await tmdb("search/multi", { query });
+    const { results } = await tmdb("search/multi", { query, include_adult: "true" });
     if (turn !== searching) return;
     const titles = results.filter((r) => r.media_type === "movie" || r.media_type === "tv").slice(0, 12);
     for (const r of titles) names[`${r.media_type}/${r.id}`] = nameOf(r);
     $("found").replaceChildren(...titles.length ? titles.map((r) => entry(`${r.media_type}/${r.id}`, nameOf(r).name, [r.media_type === "tv" ? "Show" : "Movie", (r.first_air_date || r.release_date || "").slice(0, 4)].filter(Boolean).join(" · "), r.poster_path)) : [el("p", { textContent: "Nothing found." })]);
   } catch (problem) { if (turn === searching) say(explain(problem), true); }
 }, 350); };
+for (const b of $("onHome").children) b.onclick = () => { if (b.dataset.value) show.picks.hidden[WHOLE] = b.dataset.value; else delete show.picks.hidden[WHOLE]; update("hidden"); };
+$("focus").oninput = () => { $("phone").firstChild.style.objectPosition = `${$("focus").value}% 50%`; };
+$("focus").onchange = () => { show.picks.posters[WHOLE] = `${show.picks.posters[WHOLE].split("#")[0]}#wide=${$("focus").value}`; update(); };
 $("home").onclick = () => { opening++; show = null; refresh(); };
 $("all").onclick = () => { show.selected = new Set([...show.seasons.keys()].filter((n) => n !== WHOLE)); drawShow(); findSeasonPosters(); };
 $("none").onclick = () => { show.selected.clear(); drawShow(); };
