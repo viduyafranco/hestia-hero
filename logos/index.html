@@ -8,7 +8,7 @@
 <meta name="color-scheme" content="dark">
 <!-- The keys can't go anywhere but to these two. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://image.tmdb.org; connect-src https://api.themoviedb.org https://api.github.com; base-uri 'none'; form-action 'none'">
-<title>Hestia Season Artwork</title>
+<title>Hestia Artwork</title>
 <style>
 :root { --back: #0a0a0c; --panel: #1b1b1f; --line: #ffffff1f; --quiet: #ffffff99; --flame: #ffb347; }
 * { box-sizing: border-box; }
@@ -57,7 +57,7 @@ summary { cursor: pointer; min-height: 24px; } a { color: #fff; }
 </head>
 <body>
 <main>
-  <header><h1>Season Artwork</h1><button id="home" hidden>All Shows</button></header>
+  <header><h1>Artwork</h1><button id="home" hidden>All Titles</button></header>
   <details id="keys">
     <summary>Keys</summary>
     <div>
@@ -70,7 +70,7 @@ summary { cursor: pointer; min-height: 24px; } a { color: #fff; }
     </div>
   </details>
   <section id="finder">
-    <label>Find a show <input id="search" type="search" placeholder="Beast Games" autocomplete="off"></label>
+    <label>Find a movie or show <input id="search" type="search" placeholder="Beast Games" autocomplete="off"></label>
     <div class="shows" id="found"></div>
     <h2 id="listTitle">On the List</h2>
     <div class="shows" id="list"></div>
@@ -78,10 +78,10 @@ summary { cursor: pointer; min-height: 24px; } a { color: #fff; }
   <section id="editor" hidden>
     <h2 id="name"></h2>
     <div class="tabs" id="tabs"><button data-kind="logos">Logos</button><button data-kind="posters">Posters</button></div>
-    <p>Tap one or more seasons, then a picture below. The numbers have to be those that your server uses.</p>
-    <div class="line"><button id="all">Select All</button><button id="none">Select None</button><button id="add">Add a Season Number</button></div>
+    <p id="how"></p>
+    <div class="line" id="tools"><button id="all">Select All Seasons</button><button id="none">Select None</button><button id="add">Add a Season Number</button></div>
     <div class="seasons" id="seasons"></div>
-    <label class="check"><input type="checkbox" id="later"> <span>Later seasons get the last one's, too</span></label>
+    <label class="check" id="laterLine"><input type="checkbox" id="later"> <span>Later seasons get the last one's, too</span></label>
     <h2 id="kindTitle"></h2>
     <p id="hint"></p>
     <div class="logos" id="logos"></div>
@@ -93,7 +93,8 @@ summary { cursor: pointer; min-height: 24px; } a { color: #fff; }
 const REPO = "viduyafranco/hestia-hero", $ = (id) => document.getElementById(id);
 const KINDS = ["logos", "posters"], file = (kind) => `season-${kind}.json`, api = (kind) => `https://api.github.com/repos/${REPO}/contents/${file(kind)}`;
 const LOGO = /^\/[A-Za-z0-9]+\.(png|jpg)$/;
-/** What's on GitHub, and what it's going to be. By kind, then by the show, then by the season or range of seasons. */
+/** What's on GitHub, and what it's going to be. By kind, then by the title, then by the season or range of seasons. */
+const WHOLE = "title"; // Instead of a season, for the whole movie or show.
 const saved = { logos: {}, posters: {} }, list = { logos: {}, posters: {} };
 let isLoaded = false, kind = "logos";
 /** The show that's open: its path, its seasons, what each has, and those that are selected. */
@@ -143,12 +144,13 @@ const text = (all) => JSON.stringify(sorted(Object.fromEntries(Object.entries(al
 const range = (key) => { const m = /^(\d+)(?:(\+)|-(\d+))?$/.exec(key); return m && [+m[1], m[2] ? Infinity : +(m[3] ?? m[1])]; };
 /** The smallest range knows best, as in Hestia. */
 function logoOf(all, season) {
+  if (season === WHOLE) return all[WHOLE];
   return Object.entries(all).map(([key, logo]) => [range(key), logo]).filter(([r]) => r && r[0] <= season && season <= r[1])
     .sort(([a], [b]) => (a[1] - a[0]) - (b[1] - b[0]))[0]?.[1];
 }
 /** Neighbors with the same logo share one entry. */
 function compress(seasons, logos, later) {
-  const all = {}, ordered = [...seasons].sort((a, b) => a - b), last = ordered.at(-1);
+  const all = logos[WHOLE] ? { [WHOLE]: logos[WHOLE] } : {}, ordered = [...seasons].filter((n) => n !== WHOLE).sort((a, b) => a - b), last = ordered.at(-1);
   for (let i = 0; i < ordered.length;) {
     const logo = logos[ordered[i]]; let j = i;
     if (!logo) { i++; continue; }
@@ -164,11 +166,11 @@ function refresh() {
   const count = allChanged().length;
   $("save").disabled = $("undo").disabled = !count;
   $("save").textContent = store.get("github") ? "Save" : "Copy List";
-  if (count) say(count === 1 ? "One show has changes." : `${count} shows have changes.`); else if (isLoaded) say("Everything is saved.");
+  if (count) say(count === 1 ? "One title has changes." : `${count} titles have changes.`); else if (isLoaded) say("Everything is saved.");
   $("home").hidden = !show; $("finder").hidden = !!show; $("editor").hidden = !show;
   if (show) return drawShow();
   const paths = [...new Set(KINDS.flatMap((k) => [...Object.keys(saved[k]), ...Object.keys(list[k])]))];
-  const words = (path) => KINDS.map((k) => [k, Object.keys(sorted(list[k][path] || {}))]).filter(([, keys]) => keys.length).map(([k, keys]) => `${k === "logos" ? "Logos" : "Posters"} for ${keys.join(", ")}`).join(" · ");
+  const words = (path) => KINDS.map((k) => [k, Object.keys(sorted(list[k][path] || {})).sort((a, b) => (b === WHOLE) - (a === WHOLE))]).filter(([, keys]) => keys.length).map(([k, keys]) => `${k === "logos" ? "Logos" : "Posters"} for ${keys.map((key) => key === WHOLE ? path.startsWith("movie/") ? "the movie" : "the show" : key).join(", ")}`).join(" · ");
   $("listTitle").hidden = !isLoaded;
   $("list").replaceChildren(...paths.length ? paths.map((path) => entry(path, names[path]?.name || path, words(path) || "Will be removed", names[path]?.poster)) : [el("p", { textContent: isLoaded ? "Nothing yet." : "" })]);
 }
@@ -177,14 +179,14 @@ const entry = (path, name, note, poster) => {
   return button;
 };
 
-const rank = (l) => (l.vote_average * l.vote_count + 15) / (l.vote_count + 3), place = (l) => l.iso_639_1 === "en" ? 2 : l.iso_639_1 ? 0 : 1;
+const rank = (l) => (l.vote_average * l.vote_count + 15) / (l.vote_count + 3), place = (l) => l.iso_639_1 === "en" ? 2 : l.iso_639_1 && l.iso_639_1 !== "xx" ? 0 : 1;
 const best = (all) => [...all].sort((a, b) => place(b) - place(a) || rank(b) - rank(a));
 const isTitled = (p) => !!p.iso_639_1 && p.iso_639_1 !== "xx";
 /** Those without text first, since the logo can stand on them. */
 const posters = (all) => (all || []).filter((p) => LOGO.test(p.file_path)).sort((a, b) => isTitled(a) - isTitled(b) || place(b) - place(a) || rank(b) - rank(a)).map((p) => p.file_path + (isTitled(p) ? "#titled" : ""));
 /** What TMDB has for the seasons that are selected. */
 async function findSeasonPosters() {
-  const now = show, wanted = [...now.selected].filter((n) => !now.ofSeason[n]).slice(0, 12);
+  const now = show, wanted = [...now.selected].filter((n) => n !== WHOLE && !now.ofSeason[n]).slice(0, 12);
   if (kind !== "posters" || !wanted.length) return;
   await Promise.all(wanted.map(async (n) => {
     now.ofSeason[n] = [];
@@ -204,11 +206,12 @@ async function open(path) {
     const languages = [...new Set(["en", facts.original_language, "null"])].join(",");
     const images = await tmdb(`${path}/images`, { include_image_language: `${languages},xx` });
     if (turn !== opening) return;
-    names[path] = { name: facts.name, poster: facts.poster_path };
-    const seasons = new Map((facts.seasons || []).map((s) => [s.season_number, { name: s.name, poster: s.poster_path }]));
+    names[path] = nameOf(facts);
+    const isMovie = path.startsWith("movie/");
+    const seasons = new Map([[WHOLE, {}], ...(facts.seasons || []).map((s) => [s.season_number, { name: s.name }])]);
     for (const k of KINDS) for (const key of Object.keys(list[k][path] || {})) { const r = range(key); if (r) for (let n = r[0]; n <= Math.min(isFinite(r[1]) ? r[1] : r[0], r[0] + 200); n++) if (!seasons.has(n)) seasons.set(n, {}); }
     show = {
-      path, seasons, selected: new Set(), languages: `${languages},xx`, ofSeason: {}, later: {}, picks: {},
+      path, isMovie, seasons, selected: new Set(isMovie ? [WHOLE] : []), languages: `${languages},xx`, ofSeason: {}, later: {}, picks: {},
       logos: best((images.logos || []).filter((l) => LOGO.test(l.file_path))).map((l) => l.file_path),
       posters: posters(images.posters),
     };
@@ -222,30 +225,37 @@ async function open(path) {
 }
 const explain = (problem) => problem instanceof TypeError ? "No connection. Try again." : problem.message;
 
-const label = (n) => n === 0 ? "Specials" : `Season ${n}`;
+const nameOf = (facts) => ({ name: facts.name || facts.title, poster: facts.poster_path });
+const byNumber = (a, b) => (a === WHOLE ? -1 : a) - (b === WHOLE ? -1 : b);
+const label = (n) => n === WHOLE ? show.isMovie ? "The Movie" : "The Whole Show" : n === 0 ? "Specials" : `Season ${n}`;
 function drawShow() {
   const before = saved[kind][show.path] || {}, isPoster = kind === "posters", y = scrollY;
   $("name").textContent = names[show.path].name;
   $("later").checked = show.later[kind];
   $("kindTitle").textContent = isPoster ? "Posters" : "Logos";
-  $("hint").textContent = !show.selected.size ? "Select a season first." : isPoster ? "Those marked Title have the name on them, so Hestia shows no logo there." : "";
+  const isWhole = show.selected.has(WHOLE), hides = isPoster && isWhole;
+  $("how").textContent = show.isMovie ? "Tap a picture below. Hestia shows it on the movie's page and in the banner." : "Tap the whole show or one or more seasons, then a picture below. The numbers have to be those that your server uses.";
+  $("tools").hidden = $("laterLine").hidden = show.isMovie;
+  const count = show.posters.filter((p) => !p.endsWith("#titled")).length;
+  $("hint").replaceChildren(!show.selected.size ? "Select something first." : hides ? count ? "Only those without text, since Hestia puts the logo on top. " : "TMDB has none without text for this one. Upload it there with No Language, then open this again. " : isPoster ? "Those marked Title have the name on them, so Hestia shows no logo there. " : show.logos.length ? "" : "TMDB has no logos for this one. ",
+    el("a", { href: `https://www.themoviedb.org/${show.path}/images/${kind}`, target: "_blank", rel: "noopener", textContent: "Add one at TMDB" }));
   for (const tab of $("tabs").children) tab.setAttribute("aria-pressed", tab.dataset.kind === kind);
   $("seasons").classList.toggle("posters", isPoster); $("logos").classList.toggle("posters", isPoster);
-  $("seasons").replaceChildren(...[...show.seasons.keys()].sort((a, b) => a - b).map((n) => {
+  $("seasons").replaceChildren(...[...show.seasons.keys()].sort(byNumber).map((n) => {
     const own = show.seasons.get(n).name, pick = show.picks[kind][n], isNew = pick !== logoOf(before, n);
     const button = el("button", { className: "season", onclick: () => { show.selected.has(n) ? show.selected.delete(n) : show.selected.add(n); drawShow(); $("seasons").querySelector(`[data-n="${n}"]`)?.focus({ preventScroll: true }); findSeasonPosters(); } },
-      el("span", { className: "stage" }, pick ? picture(pick, 300, isPoster ? "Poster" : "Logo") : isPoster ? "Picked by Hestia" : "The show's own logo"),
+      el("span", { className: "stage" }, pick ? picture(pick, 300, isPoster ? "Poster" : "Logo") : isPoster || n === WHOLE ? "Picked by Hestia" : "The show's own logo"),
       el("span", {}, label(n), el("small", { textContent: isNew ? "Changed" : own && own !== label(n) ? own : "", className: isNew ? "changed" : "" })));
     button.dataset.n = n; button.setAttribute("aria-pressed", show.selected.has(n));
     return button;
   }));
   const tile = (inside, title, logo) => { const b = el("button", { className: "logo", title, disabled: !show.selected.size, onclick: () => choose(logo) }, el("span", { className: "stage" }, inside), logo?.endsWith("#titled") ? el("small", { textContent: "Title" }) : null); b.setAttribute("aria-label", title); return b; };
   // Those that TMDB doesn't have anymore can still be seen above.
-  const none = isPoster ? "Let Hestia pick" : "Use the show's own logo", groups = [];
+  const none = isPoster || isWhole ? "Let Hestia pick" : "Use the show's own logo", groups = [];
   if (isPoster) {
     const seen = new Set();
-    for (const [title, all] of [...[...show.selected].sort((a, b) => a - b).map((n) => [label(n), show.ofSeason[n] || []]), ["The Whole Show", show.posters]]) {
-      const fresh = all.filter((p) => !seen.has(p)).slice(0, 120); fresh.forEach((p) => seen.add(p));
+    for (const [title, all] of [...[...show.selected].filter((n) => n !== WHOLE).sort((a, b) => a - b).map((n) => [label(n), show.ofSeason[n] || []]), [label(WHOLE), show.posters]]) {
+      const fresh = all.filter((p) => !seen.has(p) && !(hides && p.endsWith("#titled"))).slice(0, 120); fresh.forEach((p) => seen.add(p));
       if (fresh.length) groups.push(el("h3", { textContent: title }), ...fresh.map((p, i) => tile(picture(p, 342), `${title}, poster ${i + 1}`, p)));
     }
   } else groups.push(...show.logos.map((l, i) => tile(picture(l, 300), `Logo ${i + 1}`, l)));
@@ -254,7 +264,8 @@ function drawShow() {
 }
 function choose(pick) {
   for (const n of show.selected) if (pick) show.picks[kind][n] = pick; else delete show.picks[kind][n];
-  show.selected.clear(); update();
+  if (!show.isMovie) show.selected.clear();
+  update();
 }
 function update() {
   const { path, seasons } = show, picks = show.picks[kind], all = compress(seasons.keys(), picks, show.later[kind]);
@@ -281,7 +292,7 @@ async function save() {
       const paths = changed(k), now = await fromGitHub(k), next = { ...now.all };
       for (const path of paths) if (list[k][path]) next[path] = list[k][path]; else delete next[path];
       const title = paths.map((p) => names[p]?.name || p).join(", ");
-      const answer = await fetch(api(k), { method: "PUT", headers: now.headers, body: JSON.stringify({ message: `Season ${k}: ${title}`, content: encode(text(next)), sha: now.sha }) });
+      const answer = await fetch(api(k), { method: "PUT", headers: now.headers, body: JSON.stringify({ message: `${k === "logos" ? "Logos" : "Posters"}: ${title}`, content: encode(text(next)), sha: now.sha }) });
       if (answer.status === 409) throw new Error("The list changed just now. Save again.");
       if (answer.status === 403 || answer.status === 404) throw new Error("The token may not write. It needs Contents: Read and write for hestia-hero.");
       if (!answer.ok) throw new Error(`GitHub answered with error ${answer.status}.`);
@@ -296,7 +307,7 @@ async function load() {
     const found = await Promise.all(KINDS.map(fromGitHub));
     KINDS.forEach((k, i) => { saved[k] = found[i].all; list[k] = { ...found[i].all }; });
     isLoaded = true; refresh();
-    if (store.get("tmdb")) for (const path of [...new Set(KINDS.flatMap((k) => Object.keys(saved[k])))].filter((p) => !names[p])) { const f = await tmdb(path).catch(() => null); if (f) { names[path] = { name: f.name, poster: f.poster_path }; if (!show) refresh(); } }
+    if (store.get("tmdb")) for (const path of [...new Set(KINDS.flatMap((k) => Object.keys(saved[k])))].filter((p) => !names[p])) { const f = await tmdb(path).catch(() => null); if (f) { names[path] = nameOf(f); if (!show) refresh(); } }
   } catch (problem) { say(explain(problem), true); }
 }
 
@@ -305,18 +316,19 @@ $("search").oninput = () => { clearTimeout(typing); typing = setTimeout(async ()
   const query = $("search").value.trim(), turn = ++searching;
   if (!query) return $("found").replaceChildren();
   try {
-    const { results } = await tmdb("search/tv", { query });
+    const { results } = await tmdb("search/multi", { query });
     if (turn !== searching) return;
-    for (const r of results) names[`tv/${r.id}`] = { name: r.name, poster: r.poster_path };
-    $("found").replaceChildren(...results.length ? results.slice(0, 8).map((r) => entry(`tv/${r.id}`, r.name, (r.first_air_date || "").slice(0, 4), r.poster_path)) : [el("p", { textContent: "Nothing found." })]);
+    const titles = results.filter((r) => r.media_type === "movie" || r.media_type === "tv").slice(0, 12);
+    for (const r of titles) names[`${r.media_type}/${r.id}`] = nameOf(r);
+    $("found").replaceChildren(...titles.length ? titles.map((r) => entry(`${r.media_type}/${r.id}`, nameOf(r).name, [r.media_type === "tv" ? "Show" : "Movie", (r.first_air_date || r.release_date || "").slice(0, 4)].filter(Boolean).join(" · "), r.poster_path)) : [el("p", { textContent: "Nothing found." })]);
   } catch (problem) { if (turn === searching) say(explain(problem), true); }
 }, 350); };
 $("home").onclick = () => { opening++; show = null; refresh(); };
-$("all").onclick = () => { show.selected = new Set(show.seasons.keys()); drawShow(); findSeasonPosters(); };
+$("all").onclick = () => { show.selected = new Set([...show.seasons.keys()].filter((n) => n !== WHOLE)); drawShow(); findSeasonPosters(); };
 $("none").onclick = () => { show.selected.clear(); drawShow(); };
 $("add").onclick = () => { const n = prompt("Which season number does your server use?"); if (n == null) return; if (!/^\d{1,4}$/.test(n.trim())) return say("That isn't a season number.", true); 
   // Whatever later seasons had so far, they keep.
-  const last = Math.max(...show.seasons.keys());
+  const last = Math.max(0, ...[...show.seasons.keys()].filter((n) => n !== WHOLE));
   if (+n > last && +n <= last + 200) for (const all of KINDS) if (show.later[all]) for (let k = last + 1; k <= +n; k++) { if (!show.seasons.has(k)) show.seasons.set(k, {}); if (show.picks[all][last]) show.picks[all][k] = show.picks[all][last]; }
   if (!show.seasons.has(+n)) show.seasons.set(+n, {});
   show.selected.add(+n); drawShow(); findSeasonPosters(); };

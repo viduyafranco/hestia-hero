@@ -71,4 +71,6 @@ What someone picks in the app comes first on their own phone. **Copy Report** in
 
 [`season-posters.json`](season-posters.json) does the same for posters. Those that have the show's name on them end with `#titled`, like `/name.jpg#titled`, so that no logo is shown together with them.
 
+Both files also have movies, like `movie/603`. `"title"` instead of a season is for the whole movie or show. Posters for those need to be ones without text, since the logo goes on top.
+
 There's a page for setting them: [`logos/index.html`](logos/index.html). Only those who may write to this repository can save. It needs a key for TMDB, and works from a computer as a file, or in any browser once GitHub Pages is on for this repository.
