@@ -76,6 +76,18 @@ summary { cursor: pointer; min-height: 24px; } a { color: #fff; }
   <section id="finder">
     <label>Find a movie or show <input id="search" type="search" placeholder="Beast Games" autocomplete="off"></label>
     <div class="shows" id="found"></div>
+    <details id="banner">
+      <summary>Home Banner</summary>
+      <div>
+        <p>Where the banner's titles come from. Only those that are in someone's library show up there. Lists are pages on <a href="https://mdblist.com/toplists/" target="_blank" rel="noopener">mdblist.com</a>.</p>
+        <label>List for movies <input id="heroList" type="url" autocomplete="off" spellcheck="false" placeholder="https://mdblist.com/lists/…"></label>
+        <label>List for shows <input id="heroShows" type="url" autocomplete="off" spellcheck="false" placeholder="https://mdblist.com/lists/…"></label>
+        <p>Without a list for shows, Hestia picks new and well-rated ones from the library. The list needs Hestia 0.33.</p>
+        <label>How many titles take turns <input id="heroCount" type="number" min="1" max="10" inputmode="numeric"></label>
+        <label class="check"><input id="heroShuffle" type="checkbox"> <span>Mix them, with others every week</span></label>
+        <div class="line"><button class="main" id="heroSave" disabled>Save Banner</button><span id="heroState" role="status"></span></div>
+      </div>
+    </details>
     <h2 id="listTitle">On the List</h2>
     <div class="shows" id="list"></div>
   </section>
@@ -143,14 +155,15 @@ function check(all) {
   if (!all || typeof all !== "object" || Array.isArray(all) || Object.values(all).some((s) => !s || typeof s !== "object")) throw new Error("The list on GitHub can't be read.");
   return all;
 }
-async function fromGitHub(kind) {
+async function fromGitHub(kind) { const found = await fetchFile(api(kind)); return { ...found, all: check(found.all) }; }
+async function fetchFile(address) {
   const token = store.get("github"), headers = { Accept: "application/vnd.github+json", ...(token && { Authorization: `Bearer ${token}` }) };
-  const answer = await fetch(api(kind), { headers, cache: "no-store" });
+  const answer = await fetch(address, { headers, cache: "no-store" });
   if (answer.status === 401) { $("keys").open = true; throw new Error("GitHub doesn't accept that token. It may have expired."); }
   if (answer.status === 404) throw new Error("GitHub can't find the list. The token may be for another repository.");
   if (!answer.ok) throw new Error(answer.status === 403 || answer.status === 429 ? "GitHub wants a break. Try again in an hour, or add a token." : `GitHub answered with error ${answer.status}.`);
   const file = await answer.json();
-  return { all: check(JSON.parse(decode(file.content))), sha: file.sha, headers };
+  return { all: JSON.parse(decode(file.content)), sha: file.sha, headers };
 }
 const text = (all) => JSON.stringify(sorted(Object.fromEntries(Object.entries(all).map(([k, v]) => [k, sorted(v)]))), null, 2) + "\n";
 
@@ -336,7 +349,53 @@ async function save() {
   } catch (problem) { refresh(); say(explain(problem), true); }
 }
 
+// The banner has a file of its own. Whatever else is in it stays as it is.
+const HERO = `https://api.github.com/repos/${REPO}/contents/hero.json`;
+let hero = null;
+const heroSay = (text, isBad = false) => { $("heroState").textContent = text; $("heroState").style.color = isBad ? "#ff8a80" : ""; };
+function heroWish() {
+  const next = { ...hero }, list = (id, key) => {
+    const value = $(id).value.trim();
+    if (!value) return delete next[key];
+    const m = /^(?:https?:\/\/)?(?:www\.)?mdblist\.com\/lists\/([\w.-]+)\/([\w.-]+)\/?(?:json\/?)?(?:[?#].*)?$/i.exec(value);
+    if (!m) throw new Error(`${key === "shows" ? "The list for shows" : "The list for movies"} isn't the address of a list on mdblist.com.`);
+    next[key] = `https://mdblist.com/lists/${m[1]}/${m[2]}`;
+  };
+  list("heroList", "list"); list("heroShows", "shows");
+  const count = Number($("heroCount").value);
+  if (!Number.isInteger(count) || count < 1 || count > 10) throw new Error("The number has to be from 1 to 10.");
+  next.count = count; next.shuffle = $("heroShuffle").checked;
+  return next;
+}
+function drawHero() {
+  $("heroList").value = hero.list || ""; $("heroShows").value = hero.shows || ""; $("heroCount").value = hero.count ?? 6; $("heroShuffle").checked = !!hero.shuffle;
+  heroChanged();
+}
+const heroDiffers = () => { if (!hero) return false; try { return !same(heroWish(), { count: 6, shuffle: false, ...hero }); } catch { return true; } };
+function heroChanged() { $("heroSave").disabled = !heroDiffers(); $("heroSave").textContent = store.get("github") ? "Save Banner" : "Copy Banner"; heroSay(""); }
+async function saveHero() {
+  let next; try { next = heroWish(); } catch (problem) { return heroSay(problem.message, true); }
+  const written = (all) => JSON.stringify(all, null, 2) + "\n";
+  if (!store.get("github")) {
+    try { await navigator.clipboard.writeText(written(next)); } catch { return heroSay("This browser doesn't allow copying.", true); }
+    heroSay("Copied. "); return $("heroState").append(el("a", { href: `https://github.com/${REPO}/edit/main/hero.json`, target: "_blank", rel: "noopener", textContent: "Open the file on GitHub" }), ", replace everything there, and commit.");
+  }
+  $("heroSave").disabled = true; heroSay("Saving …");
+  try {
+    const now = await fetchFile(HERO), all = { ...now.all };
+    for (const key of ["list", "shows", "count", "shuffle"]) if (key in next) all[key] = next[key]; else delete all[key];
+    const answer = await fetch(HERO, { method: "PUT", headers: now.headers, body: JSON.stringify({ message: "Home banner", content: encode(written(all)), sha: now.sha }) });
+    if (answer.status === 409) throw new Error("The file changed just now. Save again.");
+    if (answer.status === 403 || answer.status === 404) throw new Error("The token may not write. It needs Contents: Read and write for hestia-hero.");
+    if (!answer.ok) throw new Error(`GitHub answered with error ${answer.status}.`);
+    hero = all; drawHero(); heroSay("Saved. Refresh Artwork in Hestia shows it right away.");
+  } catch (problem) { heroChanged(); heroSay(explain(problem), true); }
+}
+for (const id of ["heroList", "heroShows", "heroCount", "heroShuffle"]) $(id).oninput = heroChanged;
+$("heroSave").onclick = saveHero;
+
 async function load() {
+  if (!heroDiffers()) fetchFile(HERO).then(({ all }) => { hero = all; drawHero(); }).catch((problem) => heroSay(explain(problem), true));
   try {
     const found = await Promise.all(KINDS.map(fromGitHub));
     KINDS.forEach((k, i) => { saved[k] = found[i].all; list[k] = { ...found[i].all }; });
@@ -373,9 +432,9 @@ $("later").onchange = () => { show.later[kind] = $("later").checked; update(); }
 $("undo").onclick = () => { if (!confirm("Throw all changes away?")) return; for (const k of KINDS) list[k] = { ...saved[k] }; const path = show?.path; show = null; refresh(); if (path) open(path); };
 $("save").onclick = save;
 for (const tab of $("tabs").children) tab.onclick = () => { kind = tab.dataset.kind; drawShow(); findSeasonPosters(); };
-$("keep").onclick = () => { store.set("tmdb", $("tmdb").value.trim()); store.set("github", $("github").value.trim()); $("keys").open = false; isLoaded && allChanged().length ? refresh() : load(); };
+$("keep").onclick = () => { store.set("tmdb", $("tmdb").value.trim()); store.set("github", $("github").value.trim()); $("keys").open = false; if (hero) heroChanged(); isLoaded && allChanged().length ? refresh() : load(); };
 $("forget").onclick = () => { store.set("tmdb", ""); store.set("github", ""); $("tmdb").value = $("github").value = ""; refresh(); say("Forgotten."); };
-addEventListener("beforeunload", (e) => { if (allChanged().length) e.preventDefault(); });
+addEventListener("beforeunload", (e) => { if (allChanged().length || heroDiffers()) e.preventDefault(); });
 $("tmdb").value = store.get("tmdb"); $("github").value = store.get("github"); $("keys").open = !store.get("tmdb");
 load();
 </script>

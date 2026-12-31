@@ -36,6 +36,7 @@ If something is wrong with the file, the app keeps showing the last version that
 | Name | Meaning |
 | --- | --- |
 | `list` | A list on mdblist.com. Titles that aren't in the library are left out. |
+| `shows` | A list for shows, next to one with movies in `list`. Without it, Hestia picks shows from what's new and good in the library. Needs Hestia 0.33. |
 | `count` | How many titles to show, up to 10. |
 | `shuffle` | `true` picks different ones from the list every day. |
 | `titles` | Extras for single titles. Without a `list`, these are what the banner shows. |
