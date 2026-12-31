@@ -68,3 +68,5 @@ Open the `images` or `clips` folder on GitHub and choose **Add file → Upload f
 ```
 
 What someone picks in the app comes first on their own phone. **Copy Report** in the app has a line for each pick, starting with `Season logo:`.
+
+There's a page for setting them: [`logos/index.html`](logos/index.html). Only those who may write to this repository can save. It needs a key for TMDB, and works from a computer as a file, or in any browser once GitHub Pages is on for this repository.

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="dark">
+<!-- The keys can't go anywhere but to these two. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src https://image.tmdb.org; connect-src https://api.themoviedb.org https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>Hestia Season Logos</title>
+<style>
+:root { --back: #0a0a0c; --panel: #1b1b1f; --line: #ffffff1f; --quiet: #ffffff99; --flame: #ffb347; }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--back); color: #fff; font: 16px/1.45 system-ui, sans-serif; padding: max(20px, env(safe-area-inset-top)) 16px 120px; }
+main { max-width: 960px; margin: 0 auto; display: grid; gap: 24px; }
+main > *, section > * { min-width: 0; }
+h1 { font-size: 26px; margin: 0; } h2 { font-size: 18px; margin: 0; }
+p { margin: 0; color: var(--quiet); font-size: 14px; }
+section { display: grid; gap: 12px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--panel); border-radius: 22px; min-height: 44px; padding: 8px 18px; }
+button.main { background: #fff; color: #000; border-color: #fff; font-weight: 600; }
+button:disabled { opacity: .4; cursor: default; }
+:focus-visible { outline: 2px solid var(--flame); outline-offset: 2px; }
+input:not([type=checkbox]) { width: 100%; min-height: 46px; padding: 8px 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--panel); }
+label { display: grid; gap: 6px; font-size: 14px; }
+.check { display: flex; align-items: center; gap: 10px; min-height: 44px; } .check input { width: 20px; height: 20px; accent-color: var(--flame); }
+.line { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.shows { display: grid; gap: 8px; }
+.show { display: flex; gap: 14px; align-items: center; text-align: left; border-radius: 16px; padding: 8px 14px 8px 8px; }
+.show img, .show i { width: 44px; height: 66px; border-radius: 8px; object-fit: cover; background: #333; flex: none; }
+.show small, .season small { color: var(--quiet); display: block; }
+.seasons { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.season { border-radius: 16px; padding: 10px; display: grid; gap: 8px; text-align: left; align-content: start; }
+.season[aria-pressed=true] { border-color: var(--flame); box-shadow: 0 0 0 1px var(--flame); }
+.stage { height: 84px; border-radius: 10px; background: #3a3a42; display: grid; place-items: center; padding: 10px; font-size: 12px; color: var(--quiet); text-align: center; overflow: hidden; }
+.stage img { max-width: 100%; max-height: 64px; object-fit: contain; }
+.logos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.logo { padding: 0; border-radius: 14px; overflow: hidden; } .logo .stage { border-radius: 0; height: 100px; } .logo img { max-height: 76px; }
+.changed { color: var(--flame) !important; }
+footer { position: fixed; inset: auto 0 0; background: #121215f2; border-top: 1px solid var(--line); padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+footer div { max-width: 960px; margin: 0 auto; display: flex; gap: 10px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
+#state { flex: 1 1 200px; color: #fff; } #state.bad { color: #ff8a80; }
+details { border: 1px solid var(--line); border-radius: 16px; padding: 12px 16px; } details > div { display: grid; gap: 14px; padding-top: 12px; }
+summary { cursor: pointer; min-height: 24px; } a { color: #fff; }
+</style>
+</head>
+<body>
+<main>
+  <header><h1>Season Logos</h1><button id="home" hidden>All Shows</button></header>
+  <details id="keys">
+    <summary>Keys</summary>
+    <div>
+      <label>TMDB key <input id="tmdb" type="password" autocomplete="off" spellcheck="false"></label>
+      <p>The same one that you use in Hestia.</p>
+      <label>GitHub token (optional) <input id="github" type="password" autocomplete="off" spellcheck="false"></label>
+      <p>With it, Save writes straight to the list. Make a <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">fine-grained token</a> for the repository <b>hestia-hero</b> only, with the permission Contents: Read and write. Without one, you paste the list into GitHub yourself.</p>
+      <p>Both stay in this browser, and only go to TMDB and GitHub. Don't use a computer that others use, too.</p>
+      <div class="line"><button class="main" id="keep">Keep</button><button id="forget">Forget Both</button></div>
+    </div>
+  </details>
+  <section id="finder">
+    <label>Find a show <input id="search" type="search" placeholder="Beast Games" autocomplete="off"></label>
+    <div class="shows" id="found"></div>
+    <h2 id="listTitle">On the List</h2>
+    <div class="shows" id="list"></div>
+  </section>
+  <section id="editor" hidden>
+    <h2 id="name"></h2>
+    <p>Tap one or more seasons, then a logo below. The numbers have to be those that your server uses.</p>
+    <div class="line"><button id="all">Select All</button><button id="none">Select None</button><button id="add">Add a Season Number</button></div>
+    <div class="seasons" id="seasons"></div>
+    <label class="check"><input type="checkbox" id="later"> <span>Later seasons get the last one's logo, too</span></label>
+    <h2>Logos</h2>
+    <div class="logos" id="logos"></div>
+  </section>
+</main>
+<footer><div><span id="state" role="status">Loading …</span><button id="undo" disabled>Undo All</button><button class="main" id="save" disabled>Save</button></div></footer>
+<script>
+"use strict";
+const REPO = "viduyafranco/hestia-hero", FILE = "season-logos.json", $ = (id) => document.getElementById(id);
+const FILE_API = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+const LOGO = /^\/[A-Za-z0-9]+\.(png|jpg)$/;
+/** What's on GitHub, and what it's going to be. By the show, then by the season or range of seasons. */
+let saved = {}, list = {}, isLoaded = false;
+/** The show that's open: its path, its seasons, the logo of each, and those that are selected. */
+let show = null;
+const names = {};
+
+const say = (text, isBad = false) => { $("state").textContent = text; $("state").className = isBad ? "bad" : ""; };
+const store = { get: (k) => { try { return localStorage.getItem("logos." + k) || ""; } catch { return ""; } }, set: (k, v) => { try { v ? localStorage.setItem("logos." + k, v) : localStorage.removeItem("logos." + k); } catch { say("This browser doesn't keep anything.", true); } } };
+const el = (tag, props = {}, ...children) => { const e = Object.assign(document.createElement(tag), props); e.append(...children.filter((c) => c != null)); return e; };
+const picture = (path, width, alt = "") => el("img", { src: `https://image.tmdb.org/t/p/w${width}${path}`, alt, loading: "lazy" });
+const same = (a, b) => JSON.stringify(sorted(a || {})) === JSON.stringify(sorted(b || {}));
+const sorted = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b, "en", { numeric: true })));
+const changed = () => [...new Set([...Object.keys(saved), ...Object.keys(list)])].filter((k) => !same(saved[k], list[k]));
+
+async function tmdb(path, query = {}) {
+  const key = store.get("tmdb");
+  if (!key) { $("keys").open = true; throw new Error("Enter your TMDB key first."); }
+  const url = new URL(`https://api.themoviedb.org/3/${path}`), headers = {};
+  for (const [k, v] of Object.entries(query)) url.searchParams.set(k, v);
+  if (key.includes(".")) headers.Authorization = `Bearer ${key}`; else url.searchParams.set("api_key", key);
+  const answer = await fetch(url, { headers });
+  if (answer.status === 401) { $("keys").open = true; throw new Error("TMDB doesn't accept that key."); }
+  if (!answer.ok) throw new Error(`TMDB answered with error ${answer.status}.`);
+  return answer.json();
+}
+
+const decode = (text) => new TextDecoder().decode(Uint8Array.from(atob(text.replace(/\s/g, "")), (c) => c.charCodeAt(0)));
+const encode = (text) => btoa(String.fromCharCode(...new TextEncoder().encode(text)));
+function check(all) {
+  if (!all || typeof all !== "object" || Array.isArray(all) || Object.values(all).some((s) => !s || typeof s !== "object")) throw new Error("The list on GitHub can't be read.");
+  return all;
+}
+async function fromGitHub() {
+  const token = store.get("github"), headers = { Accept: "application/vnd.github+json", ...(token && { Authorization: `Bearer ${token}` }) };
+  const answer = await fetch(FILE_API, { headers, cache: "no-store" });
+  if (answer.status === 401) { $("keys").open = true; throw new Error("GitHub doesn't accept that token. It may have expired."); }
+  if (answer.status === 404) throw new Error("GitHub can't find the list. The token may be for another repository.");
+  if (!answer.ok) throw new Error(answer.status === 403 || answer.status === 429 ? "GitHub wants a break. Try again in an hour, or add a token." : `GitHub answered with error ${answer.status}.`);
+  const file = await answer.json();
+  return { all: check(JSON.parse(decode(file.content))), sha: file.sha, headers };
+}
+const text = (all) => JSON.stringify(sorted(Object.fromEntries(Object.entries(all).map(([k, v]) => [k, sorted(v)]))), null, 2) + "\n";
+
+/** First and last season of "3", "1-16" or "17+". */
+const range = (key) => { const m = /^(\d+)(?:(\+)|-(\d+))?$/.exec(key); return m && [+m[1], m[2] ? Infinity : +(m[3] ?? m[1])]; };
+/** The smallest range knows best, as in Hestia. */
+function logoOf(all, season) {
+  return Object.entries(all).map(([key, logo]) => [range(key), logo]).filter(([r]) => r && r[0] <= season && season <= r[1])
+    .sort(([a], [b]) => (a[1] - a[0]) - (b[1] - b[0]))[0]?.[1];
+}
+/** Neighbors with the same logo share one entry. */
+function compress(seasons, logos, later) {
+  const all = {}, ordered = [...seasons].sort((a, b) => a - b), last = ordered.at(-1);
+  for (let i = 0; i < ordered.length;) {
+    const logo = logos[ordered[i]]; let j = i;
+    if (!logo) { i++; continue; }
+    while (ordered[j + 1] === ordered[j] + 1 && logos[ordered[j + 1]] === logo) j++;
+    const isOpen = later && ordered[j] === last;
+    all[isOpen ? `${ordered[i]}+` : i === j ? `${ordered[i]}` : `${ordered[i]}-${ordered[j]}`] = logo;
+    i = j + 1;
+  }
+  return all;
+}
+
+function refresh() {
+  const count = changed().length;
+  $("save").disabled = $("undo").disabled = !count;
+  $("save").textContent = store.get("github") ? "Save" : "Copy List";
+  if (count) say(count === 1 ? "One show has changes." : `${count} shows have changes.`); else if (isLoaded) say("Everything is saved.");
+  $("home").hidden = !show; $("finder").hidden = !!show; $("editor").hidden = !show;
+  if (show) return drawShow();
+  const paths = Object.keys({ ...saved, ...list }).filter((p) => list[p] && Object.keys(list[p]).length || !same(saved[p], list[p]));
+  $("listTitle").hidden = !isLoaded;
+  $("list").replaceChildren(...paths.length ? paths.map((path) => entry(path, names[path]?.name || path, Object.keys(list[path] || {}).length ? "Seasons " + Object.keys(sorted(list[path])).join(", ") : "Will be removed", names[path]?.poster)) : [el("p", { textContent: isLoaded ? "Nothing yet." : "" })]);
+}
+const entry = (path, name, note, poster) => {
+  const button = el("button", { className: "show", onclick: () => open(path) }, poster ? picture(poster, 154) : el("i"), el("span", {}, name, el("small", { textContent: note })));
+  return button;
+};
+
+let opening = 0;
+async function open(path) {
+  const turn = ++opening;
+  if (!isLoaded) return say("The list isn't loaded yet.", true);
+  say("Loading …");
+  try {
+    const facts = await tmdb(path);
+    const languages = [...new Set(["en", facts.original_language, "null"])].join(",");
+    const images = await tmdb(`${path}/images`, { include_image_language: languages });
+    if (turn !== opening) return;
+    names[path] = { name: facts.name, poster: facts.poster_path };
+    const known = list[path] || {}, seasons = new Map((facts.seasons || []).map((s) => [s.season_number, { name: s.name, poster: s.poster_path }]));
+    for (const key of Object.keys(known)) { const r = range(key); if (r) for (let n = r[0]; n <= Math.min(isFinite(r[1]) ? r[1] : r[0], r[0] + 200); n++) if (!seasons.has(n)) seasons.set(n, {}); }
+    const rank = (l) => (l.vote_average * l.vote_count + 15) / (l.vote_count + 3), place = (l) => l.iso_639_1 === "en" ? 2 : l.iso_639_1 ? 0 : 1;
+    show = {
+      path, seasons, selected: new Set(), later: Object.keys(known).some((k) => k.endsWith("+")),
+      logos: Object.fromEntries([...seasons.keys()].map((n) => [n, logoOf(known, n)]).filter(([, l]) => l)),
+      choice: (images.logos || []).filter((l) => LOGO.test(l.file_path)).sort((a, b) => place(b) - place(a) || rank(b) - rank(a)).map((l) => l.file_path),
+    };
+    refresh(); scrollTo(0, 0);
+  } catch (problem) { if (turn === opening) say(explain(problem), true); }
+}
+const explain = (problem) => problem instanceof TypeError ? "No connection. Try again." : problem.message;
+
+function drawShow() {
+  const label = (n) => n === 0 ? "Specials" : `Season ${n}`, before = saved[show.path] || {};
+  $("name").textContent = names[show.path].name;
+  $("later").checked = show.later;
+  $("seasons").replaceChildren(...[...show.seasons.keys()].sort((a, b) => a - b).map((n) => {
+    const logo = show.logos[n], own = show.seasons.get(n).name, isNew = logo !== logoOf(before, n);
+    const button = el("button", { className: "season", onclick: () => { show.selected.has(n) ? show.selected.delete(n) : show.selected.add(n); const y = scrollY; drawShow(); scrollTo(0, y); $("seasons").querySelector(`[data-n="${n}"]`)?.focus({ preventScroll: true }); } },
+      el("span", { className: "stage" }, logo ? picture(logo, 300, "Logo") : "The show's own logo"),
+      el("span", {}, label(n), el("small", { textContent: isNew ? "Changed" : own && own !== label(n) ? own : "", className: isNew ? "changed" : "" })));
+    button.dataset.n = n; button.setAttribute("aria-pressed", show.selected.has(n));
+    return button;
+  }));
+  const tile = (inside, title, logo) => { const b = el("button", { className: "logo", title, disabled: !show.selected.size, onclick: () => choose(logo) }, el("span", { className: "stage" }, inside)); b.setAttribute("aria-label", title); return b; };
+  // Those that TMDB doesn't have anymore can still be seen above.
+  $("logos").replaceChildren(tile("Use the show's own logo", "Use the show's own logo", null), ...show.choice.map((l, i) => tile(picture(l, 300), `Logo ${i + 1}`, l)));
+}
+function choose(logo) {
+  for (const n of show.selected) if (logo) show.logos[n] = logo; else delete show.logos[n];
+  show.selected.clear(); update();
+}
+function update() {
+  const all = compress(show.seasons.keys(), show.logos, show.later);
+  // The same thing written in another way isn't a change.
+  const before = saved[show.path] || {}, isOpen = Object.keys(before).some((k) => k.endsWith("+"));
+  const isSame = isOpen === show.later && [...show.seasons.keys()].every((n) => logoOf(before, n) === show.logos[n]);
+  if (isSame && saved[show.path]) list[show.path] = saved[show.path]; else if (Object.keys(all).length) list[show.path] = all; else delete list[show.path];
+  refresh();
+}
+
+async function save() {
+  const paths = changed();
+  if (!store.get("github")) {
+    try { await navigator.clipboard.writeText(text(list)); } catch { return say("This browser doesn't allow copying.", true); }
+    say("Copied. ");
+    // A link of its own, since browsers block pages that open by themselves.
+    return $("state").append(el("a", { href: `https://github.com/${REPO}/edit/main/${FILE}`, target: "_blank", rel: "noopener", textContent: "Open the list on GitHub" }), ", replace everything there, and commit.");
+  }
+  $("save").disabled = true; say("Saving …");
+  try {
+    // Someone may have changed other shows in the meantime.
+    const now = await fromGitHub(), next = { ...now.all };
+    for (const path of paths) if (list[path]) next[path] = list[path]; else delete next[path];
+    const title = paths.map((p) => names[p]?.name || p).join(", ");
+    const answer = await fetch(FILE_API, { method: "PUT", headers: now.headers, body: JSON.stringify({ message: `Season logos: ${title}`, content: encode(text(next)), sha: now.sha }) });
+    if (answer.status === 409) throw new Error("The list changed just now. Save again.");
+    if (answer.status === 403 || answer.status === 404) throw new Error("The token may not write. It needs Contents: Read and write for hestia-hero.");
+    if (!answer.ok) throw new Error(`GitHub answered with error ${answer.status}.`);
+    saved = next; list = { ...next }; refresh(); say("Saved. Hestia gets it within about a day.");
+  } catch (problem) { refresh(); say(explain(problem), true); }
+}
+
+async function load() {
+  try {
+    const { all } = await fromGitHub();
+    saved = all; list = { ...all }; isLoaded = true; refresh();
+    if (store.get("tmdb")) for (const path of Object.keys(all).filter((p) => !names[p])) { const f = await tmdb(path).catch(() => null); if (f) { names[path] = { name: f.name, poster: f.poster_path }; if (!show) refresh(); } }
+  } catch (problem) { say(explain(problem), true); }
+}
+
+let typing, searching = 0;
+$("search").oninput = () => { clearTimeout(typing); typing = setTimeout(async () => {
+  const query = $("search").value.trim(), turn = ++searching;
+  if (!query) return $("found").replaceChildren();
+  try {
+    const { results } = await tmdb("search/tv", { query });
+    if (turn !== searching) return;
+    for (const r of results) names[`tv/${r.id}`] = { name: r.name, poster: r.poster_path };
+    $("found").replaceChildren(...results.length ? results.slice(0, 8).map((r) => entry(`tv/${r.id}`, r.name, (r.first_air_date || "").slice(0, 4), r.poster_path)) : [el("p", { textContent: "Nothing found." })]);
+  } catch (problem) { if (turn === searching) say(explain(problem), true); }
+}, 350); };
+$("home").onclick = () => { opening++; show = null; refresh(); };
+$("all").onclick = () => { show.selected = new Set(show.seasons.keys()); drawShow(); };
+$("none").onclick = () => { show.selected.clear(); drawShow(); };
+$("add").onclick = () => { const n = prompt("Which season number does your server use?"); if (n == null) return; if (!/^\d{1,4}$/.test(n.trim())) return say("That isn't a season number.", true); 
+  // Whatever later seasons had so far, they keep.
+  const last = Math.max(...show.seasons.keys());
+  if (show.later && +n > last && +n <= last + 200) for (let k = last + 1; k <= +n; k++) { show.seasons.set(k, {}); if (show.logos[last]) show.logos[k] = show.logos[last]; }
+  if (!show.seasons.has(+n)) show.seasons.set(+n, {});
+  show.selected.add(+n); drawShow(); };
+$("later").onchange = () => { show.later = $("later").checked; update(); };
+$("undo").onclick = () => { if (!confirm("Throw all changes away?")) return; list = { ...saved }; const path = show?.path; show = null; refresh(); if (path) open(path); };
+$("save").onclick = save;
+$("keep").onclick = () => { store.set("tmdb", $("tmdb").value.trim()); store.set("github", $("github").value.trim()); $("keys").open = false; isLoaded && changed().length ? refresh() : load(); };
+$("forget").onclick = () => { store.set("tmdb", ""); store.set("github", ""); $("tmdb").value = $("github").value = ""; refresh(); say("Forgotten."); };
+addEventListener("beforeunload", (e) => { if (changed().length) e.preventDefault(); });
+$("tmdb").value = store.get("tmdb"); $("github").value = store.get("github"); $("keys").open = !store.get("tmdb");
+load();
+</script>
+</body>
+</html>
